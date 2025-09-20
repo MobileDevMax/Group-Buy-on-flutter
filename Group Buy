@@ -1,0 +1,293 @@
+import 'package:flutter/material.dart';
+
+void main() => runApp(GroupBuyApp());
+
+class GroupBuyApp extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Group Buy',
+      theme: ThemeData(primarySwatch: Colors.blue),
+      home: GroupListScreen(),
+    );
+  }
+}
+
+class Group {
+  String name;
+  List<String> members;
+  List<Product> products;
+
+  Group({required this.name, List<String>? members, List<Product>? products})
+      : members = members ?? [],
+        products = products ?? [];
+
+  double get totalPrice =>
+      products.fold(0, (sum, product) => sum + product.discountedPrice);
+}
+
+class Product {
+  String name;
+  double price;
+  double discount; // Example: 0.1 = 10%
+
+  Product({required this.name, required this.price, this.discount = 0});
+
+  double get discountedPrice => price * (1 - discount);
+}
+
+class GroupListScreen extends StatefulWidget {
+  @override
+  _GroupListScreenState createState() => _GroupListScreenState();
+}
+
+class _GroupListScreenState extends State<GroupListScreen> {
+  List<Group> groups = [];
+
+  void _addGroup() {
+    showDialog(
+      context: context,
+      builder: (context) {
+        String groupName = '';
+        return AlertDialog(
+          title: Text('New Group'),
+          content: TextField(
+            decoration: InputDecoration(labelText: 'Group Name'),
+            onChanged: (value) => groupName = value,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (groupName.trim().isNotEmpty) {
+                  setState(() {
+                    groups.add(Group(name: groupName.trim()));
+                  });
+                  Navigator.of(context).pop();
+                }
+              },
+              child: Text('Create'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _openGroup(Group group) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => GroupDetailsScreen(
+          group: group,
+          onUpdate: () {
+            setState(() {}); // Refresh list after changes
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('Group Buys'),
+      ),
+      body: groups.isEmpty
+          ? Center(child: Text('No groups yet. Add a group.'))
+          : ListView.builder(
+              itemCount: groups.length,
+              itemBuilder: (context, index) {
+                final group = groups[index];
+                return ListTile(
+                  title: Text(group.name),
+                  subtitle: Text(
+                      'Members: ${group.members.length}, Total: \$${group.totalPrice.toStringAsFixed(2)}'),
+                  trailing: Icon(Icons.arrow_forward_ios),
+                  onTap: () => _openGroup(group),
+                );
+              },
+            ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _addGroup,
+        child: Icon(Icons.add),
+        tooltip: 'Add Group',
+      ),
+    );
+  }
+}
+
+class GroupDetailsScreen extends StatefulWidget {
+  final Group group;
+  final VoidCallback onUpdate;
+
+  GroupDetailsScreen({required this.group, required this.onUpdate});
+
+  @override
+  _GroupDetailsScreenState createState() => _GroupDetailsScreenState();
+}
+
+class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
+  void _addMember() {
+    showDialog(
+      context: context,
+      builder: (context) {
+        String memberName = '';
+        return AlertDialog(
+          title: Text('Add Member'),
+          content: TextField(
+            decoration: InputDecoration(labelText: 'Member Name'),
+            onChanged: (value) => memberName = value,
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (memberName.trim().isNotEmpty) {
+                  setState(() {
+                    widget.group.members.add(memberName.trim());
+                  });
+                  widget.onUpdate();
+                  Navigator.of(context).pop();
+                }
+              },
+              child: Text('Add'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  void _addProduct() {
+    showDialog(
+      context: context,
+      builder: (context) {
+        String name = '';
+        String priceText = '';
+        String discountText = '';
+        return AlertDialog(
+          title: Text('Add Product'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                decoration: InputDecoration(labelText: 'Product Name'),
+                onChanged: (value) => name = value,
+              ),
+              TextField(
+                decoration: InputDecoration(labelText: 'Price'),
+                keyboardType:
+                    TextInputType.numberWithOptions(decimal: true),
+                onChanged: (value) => priceText = value,
+              ),
+              TextField(
+                decoration: InputDecoration(labelText: 'Discount (%)'),
+                keyboardType:
+                    TextInputType.numberWithOptions(decimal: true),
+                onChanged: (value) => discountText = value,
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('Cancel'),
+            ),
+            ElevatedButton(
+              onPressed: () {
+                if (name.trim().isNotEmpty && priceText.isNotEmpty) {
+                  final price = double.tryParse(priceText);
+                  final discountPercent = double.tryParse(discountText) ?? 0;
+                  if (price != null &&
+                      price >= 0 &&
+                      discountPercent >= 0 &&
+                      discountPercent <= 100) {
+                    setState(() {
+                      widget.group.products.add(Product(
+                        name: name.trim(),
+                        price: price,
+                        discount: discountPercent / 100.0,
+                      ));
+                    });
+                    widget.onUpdate();
+                    Navigator.of(context).pop();
+                  }
+                }
+              },
+              child: Text('Add'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final group = widget.group;
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(group.name),
+      ),
+      body: Padding(
+        padding: EdgeInsets.all(12),
+        child: SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Members:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              SizedBox(height: 6),
+              if (group.members.isEmpty)
+                Text('No members yet. Add members.'),
+              ...group.members.map((m) => ListTile(
+                    leading: Icon(Icons.person),
+                    title: Text(m),
+                  )),
+              SizedBox(height: 12),
+              Text('Products:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+              SizedBox(height: 6),
+              if (group.products.isEmpty)
+                Text('No products added.'),
+              ...group.products.map((p) => ListTile(
+                    title: Text(p.name),
+                    subtitle: Text(
+                        'Price: \$${p.price.toStringAsFixed(2)}, Discount: ${(p.discount * 100).toStringAsFixed(0)}%, Total: \$${p.discountedPrice.toStringAsFixed(2)}'),
+                  )),
+              SizedBox(height: 20),
+              Divider(),
+              Text(
+                'Total price with discounts: \$${group.totalPrice.toStringAsFixed(2)}',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              )
+            ],
+          ),
+        ),
+      ),
+      floatingActionButton: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        children: [
+          FloatingActionButton.extended(
+            onPressed: _addMember,
+            icon: Icon(Icons.person_add),
+            label: Text('Add Member'),
+            heroTag: 'btn1',
+          ),
+          SizedBox(height: 12),
+          FloatingActionButton.extended(
+            onPressed: _addProduct,
+            icon: Icon(Icons.add_shopping_cart),
+            label: Text('Add Product'),
+            heroTag: 'btn2',
+          ),
+        ],
+      ),
+    );
+  }
+}
